@@ -1,0 +1,14 @@
+{
+  "backbone": "roberta-base",
+  "max_length": 128,
+  "batch_size": 16,
+  "tasks": {
+    "politeness":         {"num_labels": 2, "labels": ["impolite", "polite"]},
+    "tone":               {"num_labels": 3, "labels": ["professional", "frustrated", "aggressive"]},
+    "sarcasm":            {"num_labels": 2, "labels": ["neutral", "sarcastic"]},
+    "passive_aggressive": {"num_labels": 2, "labels": ["neutral", "passive_aggressive"]},
+    "intent":             {"num_labels": 3, "labels": ["request", "follow-up", "complaint"]},
+    "urgency":            {"num_labels": 3, "labels": ["low", "medium", "high"]},
+    "power_dynamic":      {"num_labels": 3, "labels": ["peer", "upward", "downward"]}
+  }
+}

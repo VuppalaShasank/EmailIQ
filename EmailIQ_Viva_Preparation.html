@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>EmailIQ (Framework-III) - Viva Preparation</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 900px; margin: 0 auto; padding: 20px; }
+        h1 { color: #003366; border-bottom: 2px solid #003366; padding-bottom: 5px; }
+        h2 { color: #004080; margin-top: 30px; border-bottom: 1px solid #ccc; padding-bottom: 5px;}
+        h3 { color: #0050a0; }
+        p { margin-bottom: 15px; }
+        ul { margin-bottom: 15px; }
+        li { margin-bottom: 8px; }
+        table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background-color: #f2f2f2; color: #333; }
+        .qa-q { font-weight: bold; color: #b30000; margin-top: 20px;}
+        .qa-a { margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+
+    <h1>EmailIQ (Framework-III)<br><small style="font-size: 0.6em; font-weight: normal; color: #555;">Comprehensive Viva Preparation & Architecture Guide</small></h1>
+
+    <p>This document provides a detailed explanation of the EmailIQ system architecture, methodology, model training details, and expected Viva Q&A. It is specifically tailored to the 9-layer system architecture with parallel modules.</p>
+
+    <h2>1. Detailed Architecture Explanation</h2>
+    <p>The EmailIQ architecture is designed as a highly modular pipeline. Based on the system architecture diagram, the flow is broken down into 9 distinct linear layers and a set of parallel modules for deeper historical and contextual analysis.</p>
+
+    <h3>Layer 1: Input Layer</h3>
+    <p>Serves as the entry point for the system. It accepts the raw email text to be analyzed and an optional 'Sender ID'. The Sender ID is crucial because it allows the system to link the current email to historical data for longitudinal tracking in the Sender Profiler module.</p>
+
+    <h3>Layer 2: Preprocessing</h3>
+    <p>Cleans and standardizes the input. Before complex NLP models analyze the text, this layer removes noise such as email headers, automated signatures, URLs, and residual formatting. This ensures the RoBERTa classifiers only evaluate the actual communicative intent and tone.</p>
+
+    <h3>Layer 3: Communication Analysis Layer</h3>
+    <p>The core machine learning engine. The cleaned text is passed through 7 independently fine-tuned RoBERTa-base classifiers. These models evaluate the email across 7 dimensions concurrently: Politeness, Tone, Intent, Passive Aggression, Sarcasm, Urgency, and Power Dynamics. This layer directly feeds its outputs to the Thread Drift Analyzer to evaluate single emails within a broader thread context.</p>
+
+    <h3>Layer 4: Scoring & Risk Layer</h3>
+    <p>Refines predictions and assesses organizational impact. This stage is split into two critical sub-components:</p>
+    <ul>
+        <li><strong>Hybrid Rule Engine Layer:</strong> Acts as a safeguard. If the neural models miss subtle workplace cues (e.g., specific passive-aggressive phrases or sarcastic markers), curated lexicons and regex patterns override the model's prediction to refine the label.</li>
+        <li><strong>Scoring & Risk Assessment:</strong> Computes a 0-100 Professionalism Score using confidence-weighted deductions. It also applies 6 cross-signal rules to flag severe organizational risks like Hostile Communication, Covert Passive Aggression, or Burnout Signals.</li>
+    </ul>
+
+    <h3>Layer 5: Rewriting Engine Layer</h3>
+    <p>Transforms problematic text into professional communication. Implements a highly resilient 4-tier fallback chain to guarantee zero downtime. It attempts to rewrite the email using Gemini 2.5 Flash. If the API fails or rate-limits, it falls back to Gemini 1.5 Flash, then to a locally hosted Qwen 2.5 model via Ollama, and finally to a local, offline rule-based rewriter.</p>
+
+    <h3>Layer 6: Subject Generation Layer</h3>
+    <p>Creates concise email subjects. Uses the detected Intent and Urgency labels, along with the email body, to prompt an AI for a short, professional subject line.</p>
+
+    <h3>Layer 7: Logging Layer</h3>
+    <p>Persists the analysis data. Records the 7 labels, confidences, professionalism score, and risk flags into a CSV log. Crucially, it also updates the sender's profile in the JSON storage. This data pipeline directly feeds the Sender Profiler parallel module.</p>
+
+    <h3>Layer 8: Output Layer</h3>
+    <p>Consolidates the processed data. Packages the refined labels, final score, risk flags, rewritten email text, and generated subject line into a structured format ready for presentation.</p>
+
+    <h3>Layer 9: Interface Layer</h3>
+    <p>The user-facing frontend. Built using Streamlit, this dashboard presents the data across distinct tabs: Email Analysis, Rewriter, Model Dashboard, and Thread Drift.</p>
+
+    <h3>Parallel Modules</h3>
+    <p>These modules operate alongside the main linear pipeline to provide historical and contextual insights:</p>
+    <ul>
+        <li><strong>Thread Drift Analyzer:</strong> Instead of looking at emails in isolation, it analyzes a sequence of emails in a thread. It computes the score trend, detects tone shifts over time, and builds a risk timeline to determine if a conversation is deteriorating or improving.</li>
+        <li><strong>Sender Profiler:</strong> Driven by the Logging Layer, this module aggregates historical data for a specific Sender ID. It maintains per-sender history, tone statistics, and overall communication health, allowing management to spot chronic behavioral issues.</li>
+    </ul>
+
+    <h2>2. File Structure & Python Module Descriptions</h2>
+    <p>The project is structured into distinct folders separating models, data, rules, and pipeline execution. Below is a detailed breakdown of what every .py file does and the folder it belongs to.</p>
+    <ul>
+        <li><strong>app.py</strong> <em>[Root Directory]</em>: The main Streamlit frontend application. It contains the UI code for all 4 tabs and handles user interaction.</li>
+        <li><strong>src/pipeline/emailiq.py</strong> <em>[Core Pipeline]</em>: The main orchestrator class. It glues everything together, combining the analyzer, score engine, risk engine, rewriter, and logger into a single easy-to-use pipeline <code>process()</code> function.</li>
+        <li><strong>src/pipeline/email_analyzer.py</strong> <em>[Core Pipeline]</em>: The prediction engine. It loads all 7 RoBERTa models, runs the text through them to get base predictions, and then applies the hybrid rule overrides to produce the final labels.</li>
+        <li><strong>src/pipeline/model_loader.py</strong> <em>[Core Pipeline]</em>: A utility class responsible for loading the 7 fine-tuned RoBERTa models from disk into GPU/CPU memory efficiently and caching them for fast inference.</li>
+        <li><strong>src/pipeline/score_engine.py</strong> <em>[Core Pipeline]</em>: Calculates the 0-100 Professionalism Score by applying confidence-weighted deductions based on the detected labels.</li>
+        <li><strong>src/pipeline/risk_engine.py</strong> <em>[Core Pipeline]</em>: Evaluates the 6 cross-signal rules (e.g., combining Aggressive + Downward) to flag organizational communication risks.</li>
+        <li><strong>src/pipeline/email_rewriter.py</strong> <em>[Core Pipeline]</em>: Implements the 4-tier fallback rewriting architecture (Gemini 2.5 -> Gemini 1.5 -> Ollama Qwen -> Local Rules) to fix problematic emails.</li>
+        <li><strong>src/pipeline/subject_generator.py</strong> <em>[Core Pipeline]</em>: Prompts the Gemini AI model to generate a concise, professional subject line based on the email's detected intent and urgency.</li>
+        <li><strong>src/pipeline/thread_analyzer.py</strong> <em>[Core Pipeline]</em>: Handles multi-email thread analysis to detect drift (Improving vs. Deteriorating communication) over the course of a conversation.</li>
+        <li><strong>src/pipeline/sender_profile.py</strong> <em>[Core Pipeline]</em>: Maintains longitudinal JSON records for specific senders to track their average score and tone history over time.</li>
+        <li><strong>src/pipeline/logger.py</strong> <em>[Core Pipeline]</em>: Logs every single analysis result (labels, score, flags) into a CSV file for historical auditing and profiling.</li>
+        <li><strong>rules/passive_aggressive_rules.py</strong> <em>[Hybrid Rule Engine]</em>: Contains 31 curated phrases and 8 regex patterns designed to catch subtle passive-aggressive communication that models miss.</li>
+        <li><strong>rules/sarcasm_rules.py</strong> <em>[Hybrid Rule Engine]</em>: Contains 28 marker phrases and regex patterns to detect sarcastic workplace comments.</li>
+        <li><strong>rules/urgency_rules.py</strong> <em>[Hybrid Rule Engine]</em>: Keyword-based detection of artificial or high-pressure urgency cues (e.g., 'ASAP', 'immediately').</li>
+        <li><strong>rules/power_dynamic_rules.py</strong> <em>[Hybrid Rule Engine]</em>: Counts upward-deferential, downward-directive, and peer-collaborative language markers to determine hierarchical tone.</li>
+        <li><strong>rules/score_rules.py</strong> <em>[Hybrid Rule Engine]</em>: Defines the exact deduction weights (e.g., -25 for Impolite) and the threshold bands for the Professionalism Score.</li>
+        <li><strong>rules/rewrite_rules.py</strong> <em>[Hybrid Rule Engine]</em>: Defines the 8 constraints the AI must follow when rewriting emails (e.g., 'preserve intent', 'do not add information').</li>
+        <li><strong>rules/local_rewriter.py</strong> <em>[Hybrid Rule Engine]</em>: The absolute final fallback (Tier 4) for the rewriting engine. It uses deterministic phrase mapping to fix toxicity entirely offline.</li>
+        <li><strong>src/models/base_trainer.py</strong> <em>[Training Engine]</em>: A reusable HuggingFace Trainer wrapper class. It standardizes the tokenization (max length 128), optimizer (AdamW), and evaluation metrics for all models.</li>
+        <li><strong>src/train/train_*.py</strong> <em>[Training Engine]</em>: Seven individual training scripts (e.g., train_sarcasm.py, train_tone.py). They instantiate the base_trainer with specific datasets and hyperparameters (e.g., 30K samples, 5 epochs).</li>
+        <li><strong>label_generation/generate_*.py</strong> <em>[Data Prep]</em>: Utility scripts used once during dataset preparation to automatically generate training labels (like PA or Sarcasm) for raw text using the rule engine.</li>
+    </ul>
+
+    <h2>3. Model Training & Performance</h2>
+    <p>The framework employs 7 independently fine-tuned RoBERTa-base (125M parameter) classifiers. We use 7 separate models rather than a single multi-task model because each dimension has different class counts and drastically different data distributions, which prevents negative transfer between tasks.</p>
+    
+    <table>
+        <tr>
+            <th>Model / Dimension</th>
+            <th>Accuracy</th>
+            <th>F1 Score</th>
+        </tr>
+        <tr><td>Intent</td><td>99.58%</td><td>99.58%</td></tr>
+        <tr><td>Power Dynamic</td><td>99.10%</td><td>98.65%</td></tr>
+        <tr><td>Passive Aggressive</td><td>98.80%</td><td>98.58%</td></tr>
+        <tr><td>Urgency</td><td>97.50%</td><td>96.75%</td></tr>
+        <tr><td>Politeness</td><td>96.40%</td><td>96.36%</td></tr>
+        <tr><td>Sarcasm</td><td>93.32%</td><td>93.25%</td></tr>
+        <tr><td>Tone</td><td>86.37%</td><td>85.81%</td></tr>
+    </table>
+
+    <h2>4. Expected Viva Questions & Answers</h2>
+    
+    <div class="qa-q">Q1: Explain the flow of your architecture diagram.</div>
+    <div class="qa-a">Our architecture consists of 9 linear layers and two parallel modules. An email enters the Input Layer and is cleaned in the Preprocessing Layer. It then passes to the Analysis Layer where 7 RoBERTa models classify its dimensions. The Scoring & Risk Layer uses a Hybrid Rule Engine to override incorrect model predictions and assigns a Professionalism Score and Risk Flags. The Rewriting Layer then fixes the email using a 4-tier fallback chain, and the Subject Generation Layer creates a subject. The Logging Layer saves this data, which is formatted in the Output Layer and displayed in the Streamlit Interface Layer. Concurrently, the Thread Drift Analyzer and Sender Profiler use this data to evaluate long-term trends.</div>
+
+    <div class="qa-q">Q2: Why do you have a Hybrid Rule Engine Layer?</div>
+    <div class="qa-a">Transformer models trained on general datasets often miss subtle, workplace-specific passive-aggression or sarcasm (e.g., 'as per my last email'). Our Hybrid Rule Engine acts as an override mechanism; if it detects specific curated phrases or regex patterns, it refines the model's label. This guarantees high precision for known problematic phrases while relying on the models for high recall on general text.</div>
+
+    <div class="qa-q">Q3: How does the 4-tier rewriting fallback work?</div>
+    <div class="qa-a">It ensures zero-downtime and privacy flexibility. Tier 1 uses Gemini 2.5 Flash for the highest quality rewrites. If the API fails or is rate-limited, it falls back to Tier 2 (Gemini 1.5 Flash). If external APIs are completely unavailable, it falls back to Tier 3 (a locally hosted Qwen 2.5 model via Ollama). Finally, Tier 4 is an offline, purely rule-based phrase rewriter.</div>
+
+    <div class="qa-q">Q4: What is the purpose of the Parallel Modules?</div>
+    <div class="qa-a">The main pipeline evaluates emails in isolation. The Parallel Modules add context. The Thread Drift Analyzer looks at an entire conversation sequence to see if communication is deteriorating. The Sender Profiler aggregates a user's historical scores and tone distribution to identify chronic communication issues over time.</div>
+
+    <div class="qa-q">Q5: How are the Risk Flags calculated in Layer 4?</div>
+    <div class="qa-a">They are cross-signal rules. For example, if the Tone model predicts 'Aggressive' AND the Power Dynamic model predicts 'Downward', it triggers a 'Hostile Workplace Communication' High-Risk Flag. A novel flag we introduced is 'Covert Passive Aggression', which triggers when the text is classified as Polite but the Passive Aggressive model/rules fire.</div>
+
+    <div class="qa-q">Q6: Why did you use RoBERTa-base and not a larger LLM for classification?</div>
+    <div class="qa-a">RoBERTa-base (125M parameters) is purpose-built for sequence classification. It is significantly faster for inference, allowing us to run 7 models simultaneously in reasonable GPU memory (~3.3 GB total). Large Generative LLMs are overkill for classification, slower, and harder to fine-tune consistently. We reserve LLMs (Gemini/Qwen) specifically for the rewriting generation stage.</div>
+
+</body>
+</html>

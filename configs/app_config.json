@@ -1,0 +1,14 @@
+{
+  "score_bands": {
+    "Excellent":         [85, 100],
+    "Acceptable":        [65, 84],
+    "Needs Improvement": [40, 64],
+    "Poor":              [0,  39]
+  },
+  "model_saved_root": "models/saved",
+  "log_dir": "logs",
+  "dataset": {
+    "training": "data/raw/data/final_dataset.csv",
+    "rewrite":  "data/raw/data/rewrite_dataset.csv"
+  }
+}

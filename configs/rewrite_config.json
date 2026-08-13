@@ -1,0 +1,7 @@
+{
+  "provider": "gemini",
+  "model": "gemini-2.5-flash",
+  "rewrite_dataset": "data/raw/data/rewrite_dataset.csv",
+  "few_shot_samples": 2,
+  "subject_max_words": 10
+}
